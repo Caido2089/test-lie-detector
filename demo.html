@@ -8,18 +8,37 @@ main{max-width:1040px;margin:auto;padding:5vw 24px}header{border-top:5px solid #
 small{color:#116551;letter-spacing:1px;text-transform:uppercase}h1{font-size:clamp(30px,5vw,56px);letter-spacing:-.05em;margin:8px 0}
 p{color:#465a60;margin:5px 0 15px}.metrics,nav{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0}
 section{flex:1;min-width:125px;background:#193b40;color:#effff9;padding:18px;border-radius:12px}strong{font-size:34px;display:block;font-variant-numeric:tabular-nums}
-article{display:grid;grid-template-columns:170px 1fr;border-top:1px solid #bac8c5;padding:20px 0;gap:12px;overflow-wrap:anywhere}
+button{font:inherit;border:1px solid #9cadab;border-radius:8px;color:#183a40;background:white;padding:8px 14px;cursor:pointer}button[aria-pressed=true]{color:white;background:#193b40}button:disabled{opacity:.55;cursor:default}.tabs{display:flex;flex-wrap:wrap;gap:8px}article[data-policy="1"]{border-left:4px solid #bb5117;padding-left:14px}article[data-policy="1"] b:after{content:" · REVIEW";font-weight:bold}article{display:grid;grid-template-columns:205px 1fr;border-top:1px solid #bac8c5;padding:20px 0;gap:12px;overflow-wrap:anywhere}
 b{border-radius:6px;padding:4px 8px;display:inline-block;background:#dfe6ea}.good{background:#c9ebdc;color:#104c3f}.warn{background:#ffe0b6;color:#713d03}
 h2{font-size:18px;margin:0}a{color:#08685a}input,select{border:1px solid #9cadab;border-radius:8px;padding:10px;background:white;max-width:100%;color:inherit}input{flex:1;min-width:145px}output{align-self:center}
 [hidden]{display:none}@media(max-width:600px){article{grid-template-columns:1fr}}@media print{nav{display:none}article{break-inside:avoid}}
 </style></head><body><main>
-<header><small>test-lie-detector / vitest</small><h1>Mutation report</h1><p>2 tests • 2 of 2 mutations run. Inspect survivors for missing cases or equivalent changes. Inconclusive runs are excluded from the score.</p></header>
+<header><small>test-lie-detector / vitest</small><h1>Mutation report</h1><p>Regressions 1 • Unmatched survivors 0 • Known survivors 0 • Fixed 0 • Previous edits not compared 0. 2 tests • 2 of 2 mutations run. Inspect survivors for missing cases or equivalent changes. Inconclusive runs are excluded from the score.</p></header>
 <div class="metrics"><section>Score<strong>50%</strong></section><section>Killed<strong>1</strong></section><section>Survived<strong>1</strong></section><section>Inconclusive<strong>0</strong></section></div>
+<div class="tabs" role="group" aria-label="Review status"><button data-mode="all" aria-pressed="true">All results</button><button data-mode="changes" aria-pressed="false" >Changes (1)</button><button data-mode="policy" aria-pressed="false" >Survivors to review (1)</button></div>
 <nav><select aria-label="Filter by group"><option value="">All groups</option><option>survived</option><option>killed</option></select>
-<input type="search" aria-label="Search results" placeholder="Search files or findings"><output aria-live="polite"></output></nav>
-<article data-group="survived"><div><b class="warn">survived</b></div><div><h2>&gt;= → &gt;</h2><p>Test the exact boundary 100 and neighbours 99 and 101.</p><code>examples\price.cjs:1:32</code></div></article><article data-group="killed"><div><b class="good">killed</b></div><div><h2>- → +</h2><p>Failed: /examples/price.test.cjs::large order</p><code>examples\price.cjs:1:47</code></div></article>
+<input type="search" aria-label="Search results" placeholder="Search files or tests"><output aria-live="polite"></output><button type="button" id="reset">Reset</button></nav><p id="empty" hidden>No results match these filters. Try a shorter search or reset the filters.</p>
+<article data-policy="1" data-changes="1" data-group="survived"><div><b class="warn">survived</b></div><div><h2>REGRESSION · &gt;= → &gt;</h2><p>Previously caught by /examples/price.test.cjs::exact threshold. Test the exact boundary 100 and neighbours 99 and 101.</p><code>examples\price.cjs:1:32</code></div></article><article data-policy="0" data-changes="0" data-group="killed"><div><b class="good">killed</b></div><div><h2>DETECTED · - → +</h2><p>Failed: /examples/price.test.cjs::large order</p><code>examples\price.cjs:1:47</code></div></article>
 </main><script>
 const select=document.querySelector('select'),search=document.querySelector('input'),rows=document.querySelectorAll('article');
-function update(){let n=0;for(const row of rows){row.hidden=!!(select.value&&row.dataset.group!==select.value)||!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase());if(!row.hidden)n++}document.querySelector('output').textContent=n+' / '+rows.length}
+const tabs=document.querySelectorAll('button[data-mode]')
+let mode='all'
+function update(){
+ const term=search.value.trim().toLowerCase()
+ let n=0
+ for(const row of rows){
+   row.hidden=(mode!=='all'&&row.dataset[mode]!=='1')||!!(select.value&&row.dataset.group!==select.value)||!row.textContent.toLowerCase().includes(term)
+   if(!row.hidden)n++
+ }
+ document.querySelector('output').textContent=n+' / '+rows.length
+ document.querySelector('#empty').hidden=n!==0
+}
+function activate(next){
+ mode=next
+ for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.mode===mode))
+ update()
+}
+for(const tab of tabs)tab.onclick=()=>activate(tab.dataset.mode)
+document.querySelector('#reset').onclick=()=>{select.value='';search.value='';activate('all')}
 select.onchange=search.oninput=update;update()
 </script></body></html>

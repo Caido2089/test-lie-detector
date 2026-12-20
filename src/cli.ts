@@ -2,6 +2,7 @@
 import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { compare, identifyPlan, readReport, schema } from './comparison.js'
 import { baseline, evaluate } from './stability.js'
 import { changedLines } from './changes.js'
 import { run } from './runner.js'
@@ -18,6 +19,8 @@ async function main() {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      baseline: { type: 'string' },
+      'fail-on-new-survivor': { type: 'boolean' },
       repeat: { type: 'string', default: '1' },
       since: { type: 'string' },
       runner: { type: 'string', default: 'vitest' },
@@ -34,10 +37,15 @@ async function main() {
   })
   if (v.help)
     return console.log(
-      'test-lie-detector FILE_OR_DIR... [--runner vitest|jest|unittest] [--limit 10] [--workers 1..8] [--timeout 30] [--repeat 1..5] [--since REV] [--list] [--json | --html] [--min-score 0..100] [--fail-on-survivor]',
+      'test-lie-detector FILE_OR_DIR... [--runner vitest|jest|unittest] [--limit 10] [--workers 1..8] [--timeout 30] [--repeat 1..5] [--since REV] [--list] [--json | --html] [--min-score 0..100] [--fail-on-survivor] [--baseline report.json] [--fail-on-new-survivor]',
     )
   if (!positionals.length || (v.json && v.html) || (v.list && v.html))
     throw Error('Provide paths and one output format. See --help.')
+  if (v['fail-on-new-survivor'] && !v.baseline)
+    throw Error('--fail-on-new-survivor requires --baseline report.json')
+  if (v.baseline !== undefined && (!v.baseline || v.list))
+    throw Error('Use --baseline with a report file and a test run')
+  const history = v.baseline ? readReport(v.baseline, v.runner) : undefined
   const repeats = integer('repeat', v.repeat, 1, 5)
   const limit = integer('limit', v.limit, 1, 500),
     timeout = integer('timeout', v.timeout, 1, 3600),
@@ -99,8 +107,8 @@ async function main() {
       () => inCopy(source, temp, null, execute),
       repeats,
     )
-    const results = await pool(
-      selected,
+    const runs = await pool(
+      identifyPlan(source, selected),
       workers,
       controller.signal,
       async (m) => {
@@ -113,12 +121,25 @@ async function main() {
         return { ...m, ...verdict, ms: Date.now() - start }
       },
     )
+    const { comparison, results } = compare(runs, history)
+    const headline = comparison
+      ? [
+          'Regressions ' + comparison.regressions,
+          'Unmatched survivors ' + comparison.unmatched,
+          'Known survivors ' + comparison.known,
+          'Fixed ' + comparison.fixed,
+          'Previous edits not compared ' + comparison.notCompared,
+        ].join(' • ')
+      : ''
     const killed = results.filter((m) => m.status === 'killed').length
     const survived = results.filter((m) => m.status === 'survived').length
     const inconclusive = results.length - killed - survived
     const raw = killed + survived ? (100 * killed) / (killed + survived) : null
     const score = raw === null ? null : Number(raw.toFixed(2))
     const summary = {
+      schema,
+      runner: v.runner,
+      comparison,
       files: paths,
       repeats,
       since: v.since ?? null,
@@ -134,12 +155,25 @@ async function main() {
     const label = score === null ? 'N/A' : score + '%'
     const rows = results.map((m) => ({
       tag: m.status,
-      title: m.from + ' → ' + (m.to || 'remove'),
+      changed:
+        m.change === 'regression' ||
+        m.change === 'unmatched' ||
+        m.change === 'fixed',
+      blocked: m.status === 'survived' && m.change !== 'known',
+      title:
+        (m.change ? m.change.toUpperCase() + ' · ' : '') +
+        m.from +
+        ' → ' +
+        (m.to || 'remove'),
       location: plain(m.file) + ':' + m.line + ':' + m.column,
       detail:
         m.reason ??
         (m.status === 'survived'
-          ? m.hint
+          ? (m.previousFailures?.length
+              ? 'Previously caught by ' +
+                m.previousFailures.map(plain).join(', ') +
+                '. '
+              : '') + m.hint
           : 'Failed: ' + m.failedTests.map(plain).join(', ')),
       tone: m.status === 'killed' ? ('good' as const) : ('warn' as const),
     }))
@@ -149,7 +183,8 @@ async function main() {
         page(
           'Mutation report',
           'test-lie-detector / ' + v.runner,
-          summary.tests +
+          (headline ? headline + '. ' : '') +
+            summary.tests +
             ' tests • ' +
             results.length +
             ' of ' +
@@ -161,7 +196,11 @@ async function main() {
             ['Survived', survived],
             ['Inconclusive', inconclusive],
           ],
-          rows,
+          rows.sort(
+            (a, b) =>
+              Number(b.blocked) - Number(a.blocked) ||
+              Number(b.changed) - Number(a.changed),
+          ),
         ),
       )
     else {
@@ -179,6 +218,7 @@ async function main() {
         inconclusive,
         'inconclusive',
       )
+      if (headline) console.log(headline)
       for (const row of rows) {
         console.log(
           paint(row.tag.padEnd(10), row.tone === 'good' ? 32 : 33),
@@ -189,7 +229,11 @@ async function main() {
       }
     }
     if (inconclusive) process.exitCode = 2
-    else if ((survived && v['fail-on-survivor']) || (raw !== null && raw < min))
+    else if (
+      (v['fail-on-new-survivor'] && comparison?.newSurvivors) ||
+      (survived && v['fail-on-survivor']) ||
+      (raw !== null && raw < min)
+    )
       process.exitCode = 1
   } finally {
     process.off('SIGINT', cancel)

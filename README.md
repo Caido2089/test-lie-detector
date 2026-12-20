@@ -25,6 +25,36 @@ npm run demo
 
 Tests compile the TypeScript sources. For a build alone, use `npm run build`. Open [demo.html](demo.html) locally to explore a sample report. The HTML has built-in search and filters and makes no requests when loaded.
 
+## Catch new gaps in a pull request
+
+Try `npm run demo:review`. The [reference report](examples/approved.json) was recorded with the extra `exact threshold` test shown below. The checked-in suite omits that case. The CLI identifies the regression on `>= 100`, names the previous failing test and suggests 99, 100 and 101. Open [demo.html](demo.html) locally to filter changes and survivors.
+
+To use your own project, run the following from the same project root on both revisions. Save the reference JSON from a trusted checkout first. After making changes run the second command.
+
+```sh
+node dist/cli.js src --runner vitest --limit 40 --json > approved.json
+node dist/cli.js src --runner vitest --limit 40 --baseline approved.json --fail-on-new-survivor
+```
+
+| Current result | Previous result | Comparison | Incremental gate |
+| --- | --- | --- | --- |
+| Survived | Killed | Regression | Exit 1 |
+| Survived | No confident match or inconclusive | Unmatched | Exit 1 |
+| Survived | Survived | Known | Allowed |
+| Killed | Survived | Fixed | Allowed |
+| Killed | Any other result | Detected | Allowed |
+| Timeout, error or unstable | Any | Inconclusive | Exit 2 |
+
+The incremental gate is opt-in. `--fail-on-survivor` still catches every survivor. Exit 2 takes precedence over both gates. A new survivor means a gap in the current sample. Only a **regression** establishes that the same edit previously failed a test.
+
+### Comparing reports safely
+
+Use an unmodified JSON run report from version 0.5 or later, with the same runner, project and relative paths. The reference report is distinct from the unmodified suite that runs before every check. Older reports lack mutation IDs. Regenerate them before comparing. Keep approved reports outside untrusted changes. Test names can contain private data.
+
+Matching uses the relative path, source line without outer whitespace, operator offset and edit. Blank lines above an edit and ordinary indentation changes on unique lines preserve the ID. Repeated lines require the same file content and line number to avoid guessing which occurrence changed. Renames, expression edits and changed duplicate lines can produce unmatched results. The CLI does not infer semantic equivalence or check repository identity.
+
+JSON includes a `comparison` summary and per-edit `change`, `previousStatus` and, for regressions, `previousFailures`. The `notCompared` count covers prior edits outside the current sample, including those omitted by `--limit` or `--since`. They never count as fixed. For test-only changes, run the implementation paths without `--since` to recheck unchanged code.
+
 ## Review only the lines that changed
 
 ```sh
@@ -78,6 +108,8 @@ node /path/to/test-lie-detector/dist/cli.js src --json --min-score 80 > mutation
 | Option | Default | Effect |
 | --- | --- | --- |
 | `--runner` | vitest | Use vitest, jest or unittest |
+| `--baseline` | none | Compare to a trusted JSON run report (up to 32 MiB) |
+| `--fail-on-new-survivor` | off | Fail on regressions and unmatched survivors |
 | `--since` | all | Limit to changed lines against a Git revision |
 | `--repeat` | 1 | Verify each result 1–5 times |
 | `--limit` | 10 | Schedule 1–500 edits, rotating through sorted files |
@@ -105,13 +137,13 @@ Symlinks, Git metadata, environment files, node_modules and common build output 
 
 ## Install from a local archive
 
-Download the CLI artifact from a successful GitHub Actions run and extract the ZIP, or run `npm pack` after installing the development dependencies. In another project run `npm install --save-dev ./path/to/test-lie-detector-0.4.0.tgz` and use `npx --no-install test-lie-detector --help`. The archive contains the compiled CLI. No global installation is needed.
+Download the CLI artifact from a successful GitHub Actions run and extract the ZIP, or run `npm pack` after installing the development dependencies. In another project run `npm install --save-dev ./path/to/test-lie-detector-0.5.0.tgz` and use `npx --no-install test-lie-detector --help`. The archive contains the compiled CLI. No global installation is needed.
 
 ## Contributing
 
 Run `npm test` before submitting a change. Include a small regression fixture, the expected CLI status and any report changes. The workflow in [.github/workflows/test.yml](.github/workflows/test.yml) runs on Windows and Linux with read-only repository permissions. Keep credentials, private paths and real customer data out of examples and issue reports.
 
-Version 0.4.0.
+Version 0.5.0.
 
 ## License
 

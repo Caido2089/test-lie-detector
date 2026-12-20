@@ -45,7 +45,9 @@ for (const runner of ['jest', 'vitest']) {
           '2',
           '--repeat',
           runner === 'vitest' ? '2' : '1',
-          '--fail-on-survivor',
+          ...(runner === 'vitest'
+            ? ['--baseline', 'examples/approved.json', '--fail-on-new-survivor']
+            : ['--fail-on-survivor']),
           '--json',
         ],
         { encoding: 'utf8', timeout: 120000 },
@@ -56,6 +58,11 @@ for (const runner of ['jest', 'vitest']) {
         report.results.map((m) => m.status),
         ['survived', 'killed'],
       )
+      if (runner === 'vitest') {
+        assert.equal(report.comparison.regressions, 1)
+        assert.equal(report.comparison.unmatched, 0)
+        assert.match(report.results[0].previousFailures[0], /exact threshold/)
+      }
       assert.equal(report.score, 50)
       assert.equal(report.results[1].attempts, runner === 'vitest' ? 2 : 1)
       assert.match(report.results[1].failedTests[0], /large order/)

@@ -1,0 +1,54 @@
+{
+  "schema": "test-lie-detector/1",
+  "runner": "vitest",
+  "files": [
+    "examples\\price.cjs"
+  ],
+  "repeats": 1,
+  "since": null,
+  "unstable": 0,
+  "tests": 3,
+  "available": 2,
+  "executed": 2,
+  "killed": 2,
+  "survived": 0,
+  "inconclusive": 0,
+  "score": 100,
+  "results": [
+    {
+      "file": "examples\\price.cjs",
+      "start": 31,
+      "end": 33,
+      "line": 1,
+      "column": 32,
+      "from": ">=",
+      "to": ">",
+      "hint": "Test the exact boundary 100 and neighbours 99 and 101.",
+      "id": "4df2a5e0168eae714734b2db0858372193255acb6bffb0cd9904f62a59e3c62a",
+      "status": "killed",
+      "attempts": 1,
+      "failedTests": [
+        "/examples/price.test.cjs::exact threshold"
+      ],
+      "ms": 3271
+    },
+    {
+      "file": "examples\\price.cjs",
+      "start": 46,
+      "end": 47,
+      "line": 1,
+      "column": 47,
+      "from": "-",
+      "to": "+",
+      "hint": "Use distinct nonzero operands and assert the exact result. Avoid 0 and 1.",
+      "id": "b04bc665ac6aca1f2b31565c810ba8fa645fa11788721afda5902af0245b84b3",
+      "status": "killed",
+      "attempts": 1,
+      "failedTests": [
+        "/examples/price.test.cjs::exact threshold",
+        "/examples/price.test.cjs::large order"
+      ],
+      "ms": 3272
+    }
+  ]
+}
