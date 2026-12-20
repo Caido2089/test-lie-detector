@@ -2,7 +2,9 @@
 import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { classify, run } from './runner.js'
+import { baseline, evaluate } from './stability.js'
+import { changedLines } from './changes.js'
+import { run } from './runner.js'
 import { discover, plan, snapshot, inCopy, pool } from './project.js'
 import { paint, page, plain } from './view.js'
 
@@ -16,6 +18,8 @@ async function main() {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      repeat: { type: 'string', default: '1' },
+      since: { type: 'string' },
       runner: { type: 'string', default: 'vitest' },
       limit: { type: 'string', default: '10' },
       workers: { type: 'string', default: '1' },
@@ -30,10 +34,11 @@ async function main() {
   })
   if (v.help)
     return console.log(
-      'test-lie-detector FILE_OR_DIR... [--runner vitest|jest|unittest] [--limit 10] [--workers 1..8] [--timeout 30] [--list] [--json | --html] [--min-score 0..100] [--fail-on-survivor]',
+      'test-lie-detector FILE_OR_DIR... [--runner vitest|jest|unittest] [--limit 10] [--workers 1..8] [--timeout 30] [--repeat 1..5] [--since REV] [--list] [--json | --html] [--min-score 0..100] [--fail-on-survivor]',
     )
   if (!positionals.length || (v.json && v.html) || (v.list && v.html))
     throw Error('Provide paths and one output format. See --help.')
+  const repeats = integer('repeat', v.repeat, 1, 5)
   const limit = integer('limit', v.limit, 1, 500),
     timeout = integer('timeout', v.timeout, 1, 3600),
     workers = integer('workers', v.workers, 1, 8),
@@ -42,8 +47,15 @@ async function main() {
     throw Error('Expected jest, vitest or unittest')
   const root = realpathSync('.')
   const py = v.runner === 'unittest'
-  const paths = discover(root, positionals, py)
-  if (!paths.length) throw Error('No implementation files found')
+  const candidates = discover(root, positionals, py)
+  const changes =
+    v.since === undefined ? undefined : changedLines(root, v.since, candidates)
+  const paths = changes ? [...changes.keys()] : candidates
+  if (changes && !paths.length && !v.list)
+    throw Error(
+      'No changed implementation lines. Use --list to inspect the plan.',
+    )
+  if (!candidates.length) throw Error('No implementation files found')
   const runner = py
     ? 'unittest'
     : join(
@@ -58,8 +70,8 @@ async function main() {
   process.on('SIGTERM', cancel)
   try {
     const source = v.list ? root : snapshot(root, temp)
-    const { available, selected } = plan(source, paths, limit, py)
-    if (!available) throw Error('No supported operators found')
+    const { available, selected } = plan(source, paths, limit, py, changes)
+    if (!available && !v.list) throw Error('No supported operators found')
     if (v.list)
       return console.log(
         v.json
@@ -83,28 +95,22 @@ async function main() {
       throw Error('Install ' + v.runner + ' locally in the target project')
     const execute = (cwd: string) =>
       run(cwd, runner, timeout, controller.signal)
-    const base = await inCopy(source, temp, null, execute)
-    if (base.state !== 'passed')
-      throw Error(
-        'Baseline must pass: ' + base.state + ' ' + (base.reason ?? ''),
-      )
+    const base = await baseline(
+      () => inCopy(source, temp, null, execute),
+      repeats,
+    )
     const results = await pool(
       selected,
       workers,
       controller.signal,
       async (m) => {
         const start = Date.now()
-        const outcome = await inCopy(source, temp, m, execute)
-        const verdict = classify(outcome, base.tests)
-        return {
-          ...m,
-          ...verdict,
-          reason:
-            verdict.status === 'error' && outcome.state === 'error'
-              ? 'Runner failed or returned an invalid report'
-              : verdict.reason,
-          ms: Date.now() - start,
-        }
+        const verdict = await evaluate(
+          () => inCopy(source, temp, m, execute),
+          repeats,
+          base.tests,
+        )
+        return { ...m, ...verdict, ms: Date.now() - start }
       },
     )
     const killed = results.filter((m) => m.status === 'killed').length
@@ -114,6 +120,9 @@ async function main() {
     const score = raw === null ? null : Number(raw.toFixed(2))
     const summary = {
       files: paths,
+      repeats,
+      since: v.since ?? null,
+      unstable: results.filter((m) => m.status === 'unstable').length,
       tests: base.tests.length,
       available,
       executed: results.length,
@@ -129,7 +138,9 @@ async function main() {
       location: plain(m.file) + ':' + m.line + ':' + m.column,
       detail:
         m.reason ??
-        (m.status === 'survived' ? m.hint : 'A test failed after this change.'),
+        (m.status === 'survived'
+          ? m.hint
+          : 'Failed: ' + m.failedTests.map(plain).join(', ')),
       tone: m.status === 'killed' ? ('good' as const) : ('warn' as const),
     }))
     if (v.json) console.log(JSON.stringify({ ...summary, results }, null, 2))
@@ -174,7 +185,7 @@ async function main() {
           row.location,
           row.title,
         )
-        if (row.tone === 'warn') console.log('  ' + row.detail)
+        console.log('  ' + row.detail)
       }
     }
     if (inconclusive) process.exitCode = 2

@@ -1,8 +1,8 @@
 {
   "name": "test-lie-detector",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Small mutation checks for Jest and Vitest",
+  "description": "Repeatable mutation checks for changed JavaScript, TypeScript and Python lines",
   "type": "module",
   "bin": {
     "test-lie-detector": "dist/cli.js"

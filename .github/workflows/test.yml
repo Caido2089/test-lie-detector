@@ -29,3 +29,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/consumer"
           npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund ./*.tgz
           node "$RUNNER_TEMP/consumer/node_modules/test-lie-detector/dist/cli.js" examples/price.cjs --list
+      - name: Save tested CLI and demo
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24 && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-lie-detector-cli
+          path: |
+            *.tgz
+            demo.html
+          if-no-files-found: error
+          retention-days: 30

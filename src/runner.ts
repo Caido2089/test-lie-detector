@@ -6,6 +6,7 @@ import { join } from 'node:path'
 export type Outcome = {
   state: 'passed' | 'failed' | 'timeout' | 'error'
   tests: string[]
+  failedTests?: string[]
   reason?: string
 }
 function error(reason: string): Outcome {
@@ -18,7 +19,7 @@ export function interpret(
 ): Outcome {
   if (!Array.isArray(data?.testResults)) return error('Invalid test report')
   const tests: string[] = []
-  let failed = 0
+  const failedTests: string[] = []
   for (const suite of data.testResults) {
     if (!Array.isArray(suite?.assertionResults) || suite.testExecError)
       return error('Suite setup or execution failed')
@@ -28,10 +29,12 @@ export function interpret(
     for (const test of suite.assertionResults) {
       if (test.status === 'passed' || test.status === 'failed') {
         tests.push(file + '::' + test.fullName)
-        if (test.status === 'failed') failed++
+        if (test.status === 'failed')
+          failedTests.push(file + '::' + test.fullName)
       }
     }
   }
+  const failed = failedTests.length
   tests.sort()
   if (!tests.length) return error('No executed tests in report')
   if (
@@ -47,7 +50,7 @@ export function interpret(
     failed > 0 &&
     data.numFailedTests === failed
   )
-    return { state: 'failed', tests }
+    return { state: 'failed', tests, failedTests: failedTests.sort() }
   return error('Unexpected exit status or suite failure')
 }
 export function classify(r: Outcome, baseline: string[]) {

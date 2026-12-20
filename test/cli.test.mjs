@@ -43,6 +43,8 @@ for (const runner of ['jest', 'vitest']) {
           runner,
           '--workers',
           '2',
+          '--repeat',
+          runner === 'vitest' ? '2' : '1',
           '--fail-on-survivor',
           '--json',
         ],
@@ -55,6 +57,8 @@ for (const runner of ['jest', 'vitest']) {
         ['survived', 'killed'],
       )
       assert.equal(report.score, 50)
+      assert.equal(report.results[1].attempts, runner === 'vitest' ? 2 : 1)
+      assert.match(report.results[1].failedTests[0], /large order/)
       assert.equal(original, readFileSync(file, 'utf8'))
       assert.deepEqual(
         before,

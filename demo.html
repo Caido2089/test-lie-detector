@@ -17,7 +17,7 @@ h2{font-size:18px;margin:0}a{color:#08685a}input,select{border:1px solid #9cadab
 <div class="metrics"><section>Score<strong>50%</strong></section><section>Killed<strong>1</strong></section><section>Survived<strong>1</strong></section><section>Inconclusive<strong>0</strong></section></div>
 <nav><select aria-label="Filter by group"><option value="">All groups</option><option>survived</option><option>killed</option></select>
 <input type="search" aria-label="Search results" placeholder="Search files or findings"><output aria-live="polite"></output></nav>
-<article data-group="survived"><div><b class="warn">survived</b></div><div><h2>&gt;= → &gt;</h2><p>Test the exact boundary 100 and neighbours 99 and 101.</p><code>examples\price.cjs:1:32</code></div></article><article data-group="killed"><div><b class="good">killed</b></div><div><h2>- → +</h2><p>A test failed after this change.</p><code>examples\price.cjs:1:47</code></div></article>
+<article data-group="survived"><div><b class="warn">survived</b></div><div><h2>&gt;= → &gt;</h2><p>Test the exact boundary 100 and neighbours 99 and 101.</p><code>examples\price.cjs:1:32</code></div></article><article data-group="killed"><div><b class="good">killed</b></div><div><h2>- → +</h2><p>Failed: /examples/price.test.cjs::large order</p><code>examples\price.cjs:1:47</code></div></article>
 </main><script>
 const select=document.querySelector('select'),search=document.querySelector('input'),rows=document.querySelectorAll('article');
 function update(){let n=0;for(const row of rows){row.hidden=!!(select.value&&row.dataset.group!==select.value)||!row.textContent.toLowerCase().includes(search.value.trim().toLowerCase());if(!row.hidden)n++}document.querySelector('output').textContent=n+' / '+rows.length}

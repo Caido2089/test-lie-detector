@@ -63,14 +63,28 @@ export function discover(root: string, args: string[], py = false) {
   }
   return [...paths].sort()
 }
-export function plan(root: string, paths: string[], limit: number, py = false) {
+export function plan(
+  root: string,
+  paths: string[],
+  limit: number,
+  py = false,
+  changes?: Map<string, [number, number][]>,
+) {
   const groups = (
     py
       ? pythonPlan(root, paths)
       : paths.map((path) =>
           mutations(path, readFileSync(join(root, path), 'utf8')),
         )
-  ).filter((group) => group.length)
+  )
+    .map((group) =>
+      changes
+        ? group.filter((m) =>
+            changes.get(m.file)?.some(([a, b]) => m.line >= a && m.line <= b),
+          )
+        : group,
+    )
+    .filter((group) => group.length)
   const available = groups.reduce((n, g) => n + g.length, 0)
   const selected: Mutation[] = []
   for (let i = 0; selected.length < Math.min(limit, available); i++) {

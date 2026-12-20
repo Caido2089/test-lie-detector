@@ -15,7 +15,7 @@ killed     examples/price.cjs:1:47 - → +
 
 ## Run locally
 
-Use Node.js 24 and npm in the root of this checkout. Use a checkout or install the local .tgz archive. Registry publication is disabled by default.
+Use Node.js 22.14+ or 24 and npm. Run these commands at the root of the checkout. The package is not published to the npm registry.
 
 ```sh
 npm ci --ignore-scripts
@@ -24,6 +24,19 @@ npm run demo
 ```
 
 Tests compile the TypeScript sources. For a build alone, use `npm run build`. Open [demo.html](demo.html) locally to explore a sample report. The HTML has built-in search and filters and makes no requests when loaded.
+
+## Review only the lines that changed
+
+```sh
+node dist/cli.js src --since HEAD --list
+node dist/cli.js src --since origin/main --repeat 2 --workers 2 --fail-on-survivor --json > mutations.json
+```
+
+`--since REV` compares the working tree against a local Git commit. It includes staged, unstaged and untracked non-ignored files under your selected paths. It selects operators on the added or modified lines of the final diff. Pure deletions have no operator to run. To use a merge base, supply its SHA as the revision. CI checkouts must contain the selected commit. Preview with `--list` to handle an empty plan. Running an empty plan returns exit 2.
+
+`--repeat 2` requires two successful baseline runs with the same test identities. Each mutation then needs two matching verdicts and the same failing test names. A disagreement is **unstable**, excluded from the score, and yields exit 2. A timeout or runner error also remains inconclusive. The default is one run. More repetitions can expose intermittent failures but cannot establish full determinism.
+
+The JSON report includes `attempts`, `failedTests` and an unstable count. The CLI and HTML identify the tests that caught each change. Test names can contain parameter values, so review reports before sharing.
 
 ## Reproduce the gap
 
@@ -65,6 +78,8 @@ node /path/to/test-lie-detector/dist/cli.js src --json --min-score 80 > mutation
 | Option | Default | Effect |
 | --- | --- | --- |
 | `--runner` | vitest | Use vitest, jest or unittest |
+| `--since` | all | Limit to changed lines against a Git revision |
+| `--repeat` | 1 | Verify each result 1–5 times |
 | `--limit` | 10 | Schedule 1–500 edits, rotating through sorted files |
 | `--workers` | 1 | Run up to 8 test processes in parallel |
 | `--timeout` | 30 | Allow 1–3600 seconds per runner invocation |
@@ -90,10 +105,10 @@ Symlinks, Git metadata, environment files, node_modules and common build output 
 
 ## Install from a local archive
 
-Run `npm pack` after installing the development dependencies. In another project run `npm install --save-dev ./path/to/test-lie-detector-0.3.0.tgz` and use `npx --no-install test-lie-detector --help`. The archive contains the compiled CLI. No global installation is needed.
+Download the CLI artifact from a successful GitHub Actions run and extract the ZIP, or run `npm pack` after installing the development dependencies. In another project run `npm install --save-dev ./path/to/test-lie-detector-0.4.0.tgz` and use `npx --no-install test-lie-detector --help`. The archive contains the compiled CLI. No global installation is needed.
 
 ## Contributing
 
 Run `npm test` before submitting a change. Include a small regression fixture, the expected CLI status and any report changes. The workflow in [.github/workflows/test.yml](.github/workflows/test.yml) runs on Windows and Linux with read-only repository permissions. Keep credentials, private paths and real customer data out of examples and issue reports.
 
-Version 0.3.0. No distribution license has been chosen for this code.
+Version 0.4.0. No distribution license has been chosen for this code.
