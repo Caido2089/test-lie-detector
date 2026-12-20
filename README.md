@@ -111,4 +111,11 @@ Download the CLI artifact from a successful GitHub Actions run and extract the Z
 
 Run `npm test` before submitting a change. Include a small regression fixture, the expected CLI status and any report changes. The workflow in [.github/workflows/test.yml](.github/workflows/test.yml) runs on Windows and Linux with read-only repository permissions. Keep credentials, private paths and real customer data out of examples and issue reports.
 
-Version 0.4.0. No distribution license has been chosen for this code.
+Version 0.4.0.
+
+## License
+
+The project's own code is available under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+You may use, modify and distribute it for noncommercial purposes under those terms.
+Commercial use outside the license requires separate permission from the rights holder.
+Third-party components retain their own licenses.
