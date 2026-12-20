@@ -1,3 +1,4 @@
+import { python, bridge } from './python.js'
 import { spawn, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -75,8 +76,10 @@ export function run(
       : ['run', '--reporter=json', '--no-file-parallelism']
     const win = process.platform === 'win32'
     const child = spawn(
-      process.execPath,
-      [runner, ...flags, '--outputFile=' + report],
+      runner === 'unittest' ? python : process.execPath,
+      runner === 'unittest'
+        ? ['-I', '-B', bridge, 'run', report]
+        : [runner, ...flags, '--outputFile=' + report],
       {
         cwd,
         env: { ...process.env, CI: 'true', PWD: cwd },

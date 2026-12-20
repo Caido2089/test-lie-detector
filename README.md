@@ -1,6 +1,10 @@
 # test-lie-detector
 
-**Would a one-character bug get through your tests?** Try controlled edits to JavaScript and TypeScript, see which ones survive Jest or Vitest, and get an example of a test case to add.
+[![Tests](https://github.com/Caido2089/test-lie-detector/actions/workflows/test.yml/badge.svg)](https://github.com/Caido2089/test-lie-detector/actions/workflows/test.yml) · [Benchmarks](BENCHMARKS.md) · [Report a problem](https://github.com/Caido2089/test-lie-detector/issues/new/choose)
+
+![Catch a missing boundary case](docs/preview.svg)
+
+**Would a one-character bug get through your tests?** Try controlled edits to JavaScript, TypeScript and Python, see which ones survive Jest, Vitest or unittest, and get an example of a test case to add.
 
 ```text
 MUTATION REPORT   50%  •  2/2 checked • 1 killed • 1 survived • 0 inconclusive
@@ -11,7 +15,7 @@ killed     examples/price.cjs:1:47 - → +
 
 ## Run locally
 
-Use Node.js 24 and npm in the root of this checkout. The package is private on purpose. No npm installation by package name is needed.
+Use Node.js 24 and npm in the root of this checkout. Use a checkout or install the local .tgz archive. Registry publication is disabled by default.
 
 ```sh
 npm ci --ignore-scripts
@@ -37,6 +41,17 @@ Add the following to the example test file and run the CLI again. The score for 
 test('exact threshold', () => expect(price(100)).toBe(90))
 ```
 
+## Python with unittest
+
+Python 3.10+ and Node.js are required for this mode. The Python bridge uses the standard library. Select an interpreter with `TLD_PYTHON` if needed. The default executable is `python` on Windows and `python3` elsewhere.
+
+```sh
+cd examples/python
+node ../../dist/cli.js . --runner unittest --workers 2
+```
+
+The planner uses Python AST locations and tokens without importing the target. It covers basic arithmetic, comparison, boolean operators and literal flags. Use UTF-8 files. The runner discovers `test*.py` from the working directory using unittest, with isolated interpreter mode and bytecode writes disabled. Install requirements in the selected interpreter. Assertion failures count as kills, while errors, unexpected successes and mismatched subtests can make a run inconclusive. Use a separate run for each language.
+
 ## Check another project
 
 From the root of a **trusted project** with a local Jest or Vitest installation and an existing runner configuration:
@@ -49,7 +64,7 @@ node /path/to/test-lie-detector/dist/cli.js src --json --min-score 80 > mutation
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `--runner` | vitest | Use vitest or jest |
+| `--runner` | vitest | Use vitest, jest or unittest |
 | `--limit` | 10 | Schedule 1–500 edits, rotating through sorted files |
 | `--workers` | 1 | Run up to 8 test processes in parallel |
 | `--timeout` | 30 | Allow 1–3600 seconds per runner invocation |
@@ -73,8 +88,12 @@ Run only trusted code. Tests inherit your permissions, environment and installed
 
 Symlinks, Git metadata, environment files, node_modules and common build output are excluded from copies. Dependencies resolve from the parent. Projects requiring generated output, workspaces or absolute source paths may need changes. The tool does not verify coverage, perform type checking of each edit, detect equivalent changes or eliminate flaky tests. Treat the score as a guide for the selected sample.
 
+## Install from a local archive
+
+Run `npm pack` after installing the development dependencies. In another project run `npm install --save-dev ./path/to/test-lie-detector-0.3.0.tgz` and use `npx --no-install test-lie-detector --help`. The archive contains the compiled CLI. No global installation is needed.
+
 ## Contributing
 
 Run `npm test` before submitting a change. Include a small regression fixture, the expected CLI status and any report changes. The workflow in [.github/workflows/test.yml](.github/workflows/test.yml) runs on Windows and Linux with read-only repository permissions. Keep credentials, private paths and real customer data out of examples and issue reports.
 
-Version 0.2.0. No distribution license has been chosen for this code.
+Version 0.3.0. No distribution license has been chosen for this code.

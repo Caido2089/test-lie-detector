@@ -1,3 +1,4 @@
+import { pythonPlan } from './python.js'
 import {
   cpSync,
   lstatSync,
@@ -21,10 +22,14 @@ const skip = new Set([
   '.cache',
   '.env',
   '.turbo',
+  '.venv',
+  'venv',
+  '__pycache__',
+  '.pytest_cache',
 ])
 const ignored = (s: string) =>
   skip.has(s) || s.startsWith('.env.') || s.startsWith('tmp-lie-check-')
-export function discover(root: string, args: string[]) {
+export function discover(root: string, args: string[], py = false) {
   const paths = new Set<string>()
   function visit(path: string) {
     const full = join(root, path)
@@ -40,8 +45,10 @@ export function discover(root: string, args: string[]) {
       }
     } else if (
       stat.isFile() &&
-      /\.[cm]?[jt]sx?$/.test(path) &&
-      !/(?:\.d|\.spec|\.test|\.config|\.min)\.[^.]+$/.test(path)
+      (py
+        ? /\.py$/.test(path) && !/^test.*\.py$|_test\.py$/.test(basename(path))
+        : /\.[cm]?[jt]sx?$/.test(path) &&
+          !/(?:\.d|\.spec|\.test|\.config|\.min)\.[^.]+$/.test(path))
     )
       paths.add(path)
   }
@@ -56,10 +63,14 @@ export function discover(root: string, args: string[]) {
   }
   return [...paths].sort()
 }
-export function plan(root: string, paths: string[], limit: number) {
-  const groups = paths
-    .map((path) => mutations(path, readFileSync(join(root, path), 'utf8')))
-    .filter((group) => group.length)
+export function plan(root: string, paths: string[], limit: number, py = false) {
+  const groups = (
+    py
+      ? pythonPlan(root, paths)
+      : paths.map((path) =>
+          mutations(path, readFileSync(join(root, path), 'utf8')),
+        )
+  ).filter((group) => group.length)
   const available = groups.reduce((n, g) => n + g.length, 0)
   const selected: Mutation[] = []
   for (let i = 0; selected.length < Math.min(limit, available); i++) {

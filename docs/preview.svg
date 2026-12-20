@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="288" viewBox="0 0 1040 288" role="img" aria-labelledby="title">
+<title id="title">A missed threshold test becomes a caught mutation</title>
+<rect width="1040" height="288" fill="#10232d" rx="18"/>
+<g font-family="ui-monospace,Consolas,monospace" font-size="18" fill="#b9cfd2">
+<text x="40" y="46" fill="#ffce87" letter-spacing="3">MUTATION REPORT   /   01</text>
+<text x="998" y="46" text-anchor="end">test-lie-detector</text>
+<path d="M40 72H1000" stroke="#38505a"/>
+<text x="40" y="119">MUTATION  ·  price.cjs</text>
+<text x="40" y="171" fill="#fcfcf6" font-size="31">total >= 100 → total > 100</text>
+<text x="40" y="232">Add case   price(100) === 90</text>
+<path d="M633 103V244" stroke="#38505a"/>
+<text x="674" y="119">DETECTION SCORE</text>
+<text x="674" y="179" fill="#ffce87" font-weight="bold" font-size="42">50% → 100%</text>
+<text x="674" y="232">2 changes · 1 new case</text></g></svg>

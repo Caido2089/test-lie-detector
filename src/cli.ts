@@ -30,7 +30,7 @@ async function main() {
   })
   if (v.help)
     return console.log(
-      'test-lie-detector FILE_OR_DIR... [--runner vitest|jest] [--limit 10] [--workers 1..8] [--timeout 30] [--list] [--json | --html] [--min-score 0..100] [--fail-on-survivor]',
+      'test-lie-detector FILE_OR_DIR... [--runner vitest|jest|unittest] [--limit 10] [--workers 1..8] [--timeout 30] [--list] [--json | --html] [--min-score 0..100] [--fail-on-survivor]',
     )
   if (!positionals.length || (v.json && v.html) || (v.list && v.html))
     throw Error('Provide paths and one output format. See --help.')
@@ -38,16 +38,19 @@ async function main() {
     timeout = integer('timeout', v.timeout, 1, 3600),
     workers = integer('workers', v.workers, 1, 8),
     min = integer('min-score', v['min-score'], 0, 100)
-  if (!['jest', 'vitest'].includes(v.runner))
-    throw Error('Expected jest or vitest')
+  if (!['jest', 'vitest', 'unittest'].includes(v.runner))
+    throw Error('Expected jest, vitest or unittest')
   const root = realpathSync('.')
-  const paths = discover(root, positionals)
+  const py = v.runner === 'unittest'
+  const paths = discover(root, positionals, py)
   if (!paths.length) throw Error('No implementation files found')
-  const runner = join(
-    root,
-    'node_modules',
-    v.runner === 'jest' ? 'jest/bin/jest.js' : 'vitest/vitest.mjs',
-  )
+  const runner = py
+    ? 'unittest'
+    : join(
+        root,
+        'node_modules',
+        v.runner === 'jest' ? 'jest/bin/jest.js' : 'vitest/vitest.mjs',
+      )
   const temp = mkdtempSync(join(root, 'tmp-lie-check-'))
   const controller = new AbortController()
   const cancel = () => controller.abort()
@@ -55,7 +58,7 @@ async function main() {
   process.on('SIGTERM', cancel)
   try {
     const source = v.list ? root : snapshot(root, temp)
-    const { available, selected } = plan(source, paths, limit)
+    const { available, selected } = plan(source, paths, limit, py)
     if (!available) throw Error('No supported operators found')
     if (v.list)
       return console.log(
@@ -76,7 +79,7 @@ async function main() {
               )
               .join('\n'),
       )
-    if (!existsSync(runner))
+    if (!py && !existsSync(runner))
       throw Error('Install ' + v.runner + ' locally in the target project')
     const execute = (cwd: string) =>
       run(cwd, runner, timeout, controller.signal)
