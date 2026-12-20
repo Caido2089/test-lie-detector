@@ -1,1 +1,80 @@
 # test-lie-detector
+
+**Would a one-character bug get through your tests?** Try controlled edits to JavaScript and TypeScript, see which ones survive Jest or Vitest, and get an example of a test case to add.
+
+```text
+MUTATION REPORT   50%  •  2/2 checked • 1 killed • 1 survived • 0 inconclusive
+survived   examples/price.cjs:1:32 >= → >
+  Test the exact boundary 100 and neighbours 99 and 101.
+killed     examples/price.cjs:1:47 - → +
+```
+
+## Run locally
+
+Use Node.js 24 and npm in the root of this checkout. The package is private on purpose. No npm installation by package name is needed.
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run demo
+```
+
+Tests compile the TypeScript sources. For a build alone, use `npm run build`. Open [demo.html](demo.html) locally to explore a sample report. The HTML has built-in search and filters and makes no requests when loaded.
+
+## Reproduce the gap
+
+The [price function](examples/price.cjs) discounts orders of 100 or more. The [example tests](examples/price.test.cjs) cover 80 and 120. Changing `>=` to `>` passes both.
+
+```sh
+node dist/cli.js examples --list
+node dist/cli.js examples --runner jest --workers 2
+node dist/cli.js examples --runner vitest --html > results.html
+```
+
+Add the following to the example test file and run the CLI again. The score for the two edits should reach 100%. Undo this exercise before running the repository tests, which check the original missing case.
+
+```js
+test('exact threshold', () => expect(price(100)).toBe(90))
+```
+
+## Check another project
+
+From the root of a **trusted project** with a local Jest or Vitest installation and an existing runner configuration:
+
+```sh
+node /path/to/test-lie-detector/dist/cli.js src/cart.ts src/pricing --list
+node /path/to/test-lie-detector/dist/cli.js src --runner jest --limit 25 --workers 2 --timeout 60
+node /path/to/test-lie-detector/dist/cli.js src --json --min-score 80 > mutations.json
+```
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `--runner` | vitest | Use vitest or jest |
+| `--limit` | 10 | Schedule 1–500 edits, rotating through sorted files |
+| `--workers` | 1 | Run up to 8 test processes in parallel |
+| `--timeout` | 30 | Allow 1–3600 seconds per runner invocation |
+| `--list` | off | Preview locations without running tests |
+| `--json`, `--html` | terminal | Choose one. List mode supports JSON only in addition to terminal output |
+| `--min-score` | 0 | Fail below this integer percentage using the unrounded score |
+| `--fail-on-survivor` | off | Fail if any executed edit survives |
+
+## How to read a run
+
+1. **Discovery** walks files and directories within the current root. It skips common test, config, declaration and generated files. The TypeScript parser finds comparisons, logical, arithmetic and bitwise operators, boolean literals and negation. See [the mutation rules](src/mutations.ts).
+2. **Baseline** runs the unmodified suite. At least one test must execute and the runner must report success.
+3. **Isolated edits** each use a fresh working copy of the snapshot. Results retain plan order, even with multiple workers. Each edit runs the whole suite.
+4. **Classification** compares the executed test names and paths to the baseline. A failed assertion counts as killed. A passing run counts as survived. Changed test identities, missing reports, setup failures and timeouts are inconclusive.
+
+Score = 100 × killed / (killed + survived). No conclusive runs means a null score. Only scheduled changes count. Exit 2 indicates setup trouble or inconclusive results and takes precedence over exit 1 for a failed threshold. Exit 0 means the configured checks passed. JSON includes per-edit coordinates, elapsed milliseconds, status and a suggested test strategy. Set `NO_COLOR=1` for plain text.
+
+## Practical limits
+
+Run only trusted code. Tests inherit your permissions, environment and installed dependencies. Copies isolate source edits, while external services, ports, caches and databases can still be shared. Keep one worker for suites with shared state. Budget disk space for a snapshot and one copy per active worker. A forced process termination can leave a `tmp-lie-check-*` directory.
+
+Symlinks, Git metadata, environment files, node_modules and common build output are excluded from copies. Dependencies resolve from the parent. Projects requiring generated output, workspaces or absolute source paths may need changes. The tool does not verify coverage, perform type checking of each edit, detect equivalent changes or eliminate flaky tests. Treat the score as a guide for the selected sample.
+
+## Contributing
+
+Run `npm test` before submitting a change. Include a small regression fixture, the expected CLI status and any report changes. The workflow in [.github/workflows/test.yml](.github/workflows/test.yml) runs on Windows and Linux with read-only repository permissions. Keep credentials, private paths and real customer data out of examples and issue reports.
+
+Version 0.2.0. No distribution license has been chosen for this code.
