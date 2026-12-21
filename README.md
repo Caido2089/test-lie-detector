@@ -135,15 +135,41 @@ Run only trusted code. Tests inherit your permissions, environment and installed
 
 Symlinks, Git metadata, environment files, node_modules and common build output are excluded from copies. Dependencies resolve from the parent. Projects requiring generated output, workspaces or absolute source paths may need changes. The tool does not verify coverage, perform type checking of each edit, detect equivalent changes or eliminate flaky tests. Treat the score as a guide for the selected sample.
 
+## Find the missing case
+
+```sh
+node dist/cli.js examples/price.cjs --workers auto --cache --history
+node dist/cli.js examples/price.cjs --sarif > report.sarif
+npm run watch
+```
+
+At 100 the sample price is 90 and the changed function returns 100. Verify the specification before adding an assertion. The bounded interpreter handles a subset of synchronous JS/TS expressions with up to two numeric inputs, without evaluating arbitrary source. Samples with equal results leave the score unchanged. Unsupported expressions get the standard hints.
+
+- `--history` writes JSON reports under `.tld/run-*.json`. Keep that directory private and out of version control.
+- `--cache` reuses determinate full-suite results after a fresh baseline. Keys include the snapshot, environment, runner path, test identities and timeout. Use only in trusted deterministic projects. Clear .tld cache entries after changing installed dependencies, Python or external state. Omit the option for CI. Repeats bypass reuse. JSON separates freshRuns and cached within executed.
+- `--coverage-map map.json` accepts e.g. `{"src/price.ts":{"12":["tests/price.test.ts"]}}`. Suite names must match the initial baseline. A passing subset baseline and a failing mutant with the same test IDs can establish a kill. Otherwise the full suite runs. Use independent tests. Python and repeated runs always use the full suite.
+- Watch mode reads the CLI argument array in [tld.config.json](tld.config.json) on each run. It queues one rerun while a check is active.
+- For VS Code development, launch `code --extensionDevelopmentPath="$PWD/editor" .` from this checkout. Run **Mutation Report: Review Survivors** and choose the project root and a JSON report. The extension adds warnings to Problems without running project code.
+
+[Static checks on 34 pinned source samples](VALIDATION.md) · [Composite action](action.yml)
+
+After checkout and installing the target project’s Vitest dependencies, use the action on a trusted runner. Pin a reviewed commit in production. The action runs project tests and fails on survivors.
+
+```yaml
+- uses: Caido2089/test-lie-detector@main
+  with:
+    target: src
+```
+
 ## Install from a local archive
 
-Download the CLI artifact from a successful GitHub Actions run and extract the ZIP, or run `npm pack` after installing the development dependencies. In another project run `npm install --save-dev ./path/to/test-lie-detector-0.5.0.tgz` and use `npx --no-install test-lie-detector --help`. The archive contains the compiled CLI. No global installation is needed.
+Download the CLI artifact from a successful GitHub Actions run and extract the ZIP, or run `npm pack` after installing the development dependencies. In another project run `npm install --save-dev ./path/to/test-lie-detector-0.6.0.tgz` and use `npx --no-install test-lie-detector --help`. The archive contains the compiled CLI. No global installation is needed.
 
 ## Contributing
 
-Run `npm test` before submitting a change. Include a small regression fixture, the expected CLI status and any report changes. The workflow in [.github/workflows/test.yml](.github/workflows/test.yml) runs on Windows and Linux with read-only repository permissions. Keep credentials, private paths and real customer data out of examples and issue reports.
+Run `npm test` before submitting a change. Include a small regression fixture, the expected CLI status and any report changes. The workflow in [.github/workflows/test.yml](.github/workflows/test.yml) runs on Windows, macOS and Linux with read-only repository permissions. Keep credentials, private paths and real customer data out of examples and issue reports.
 
-Version 0.5.0.
+Version 0.6.0.
 
 ## License
 

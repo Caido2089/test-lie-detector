@@ -1,6 +1,6 @@
 import { pythonPlan } from './python.js'
 import {
-  cpSync,
+  constants, cpSync,
   lstatSync,
   readFileSync,
   readdirSync,
@@ -14,7 +14,7 @@ import { mutations, type Mutation } from './mutations.js'
 
 const skip = new Set([
   'node_modules',
-  '.git',
+  '.git', '.tld',
   'coverage',
   'dist',
   'build',
@@ -115,7 +115,7 @@ export async function inCopy<T>(
   const job = mkdtempSync(join(temp, 'job-'))
   const cwd = join(job, 'project')
   try {
-    cpSync(source, cwd, { recursive: true })
+    cpSync(source, cwd, { recursive: true, mode: constants.COPYFILE_FICLONE })
     if (m) {
       const target = join(cwd, m.file)
       const text = readFileSync(target, 'utf8')

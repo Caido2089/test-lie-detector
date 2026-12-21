@@ -1,0 +1,18 @@
+{
+  "name": "test-lie-detector-review",
+  "displayName": "Mutation Report Review",
+  "publisher": "Caido2089",
+  "version": "0.6.0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./extension.cjs",
+  "contributes": {
+    "commands": [
+      {
+        "command": "tld.review",
+        "title": "Mutation Report: Review Survivors"
+      }
+    ]
+  }
+}

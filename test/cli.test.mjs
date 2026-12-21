@@ -41,6 +41,7 @@ for (const runner of ['jest', 'vitest']) {
           file,
           '--runner',
           runner,
+          '--timeout','75',
           '--workers',
           '2',
           '--repeat',
@@ -64,6 +65,7 @@ for (const runner of ['jest', 'vitest']) {
         assert.match(report.results[0].previousFailures[0], /exact threshold/)
       }
       assert.equal(report.score, 50)
+      assert.deepEqual(report.results[0].example.args,[100])
       assert.equal(report.results[1].attempts, runner === 'vitest' ? 2 : 1)
       assert.match(report.results[1].failedTests[0], /large order/)
       assert.equal(original, readFileSync(file, 'utf8'))

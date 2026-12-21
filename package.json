@@ -1,6 +1,6 @@
 {
   "name": "test-lie-detector",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Repeatable mutation checks for changed JavaScript, TypeScript and Python lines",
   "type": "module",
@@ -17,7 +17,8 @@
     "demo": "node dist/cli.js examples/price.cjs --workers 2",
     "prepack": "tsc",
     "bench": "tsc && node scripts/bench.mjs",
-    "demo:review": "node dist/cli.js examples/price.cjs --workers 2 --baseline examples/approved.json"
+    "demo:review": "node dist/cli.js examples/price.cjs --workers 2 --baseline examples/approved.json",
+    "watch": "node scripts/watch.mjs"
   },
   "dependencies": {
     "typescript": "5.9.3"
@@ -31,7 +32,8 @@
     "dist/*.js",
     "python/bridge.py",
     "demo.html",
-    "docs/preview.svg"
+    "docs/preview.svg",
+    "scripts/watch.mjs"
   ],
   "repository": {
     "type": "git",
