@@ -71,7 +71,7 @@ export function run(
   runner: string,
   timeout: number,
   signal: AbortSignal,
-  suites:string[]=[],
+  suites: string[] = [],
 ) {
   return new Promise<Outcome>((resolve) => {
     const report = join(cwd, '..', 'result.json')
@@ -83,7 +83,15 @@ export function run(
       runner === 'unittest' ? python : process.execPath,
       runner === 'unittest'
         ? ['-I', '-B', bridge, 'run', report]
-        : [runner, ...flags, '--outputFile=' + report,...(suites.length&&runner.endsWith('jest.js')?['--runTestsByPath']:[]),...suites],
+        : [
+            runner,
+            ...flags,
+            '--outputFile=' + report,
+            ...(suites.length && runner.endsWith('jest.js')
+              ? ['--runTestsByPath']
+              : []),
+            ...suites,
+          ],
       {
         cwd,
         env: { ...process.env, CI: 'true', PWD: cwd },

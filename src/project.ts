@@ -1,6 +1,7 @@
 import { pythonPlan } from './python.js'
 import {
-  constants, cpSync,
+  constants,
+  cpSync,
   lstatSync,
   readFileSync,
   readdirSync,
@@ -14,7 +15,8 @@ import { mutations, type Mutation } from './mutations.js'
 
 const skip = new Set([
   'node_modules',
-  '.git', '.tld',
+  '.git',
+  '.tld',
   'coverage',
   'dist',
   'build',

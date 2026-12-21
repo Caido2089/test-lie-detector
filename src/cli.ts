@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 import { witness } from './witness.js'
 import { storage, fingerprint, parallelism, suites } from './incremental.js'
-import { readFileSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import {
+  readFileSync,
+  existsSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { compare, identifyPlan, readReport, schema } from './comparison.js'
@@ -21,8 +27,10 @@ async function main() {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      cache:{type:'boolean'},history:{type:'boolean'},sarif:{type:'boolean'},
-      'coverage-map':{type:'string'},
+      cache: { type: 'boolean' },
+      history: { type: 'boolean' },
+      sarif: { type: 'boolean' },
+      'coverage-map': { type: 'string' },
       baseline: { type: 'string' },
       'fail-on-new-survivor': { type: 'boolean' },
       repeat: { type: 'string', default: '1' },
@@ -43,7 +51,11 @@ async function main() {
     return console.log(
       'test-lie-detector FILE_OR_DIR... [--runner vitest|jest|unittest] [--limit 10] [--workers 1..8|auto] [--cache] [--coverage-map map.json] [--history] [--sarif] [--timeout 30] [--repeat 1..5] [--since REV] [--list] [--json | --html] [--min-score 0..100] [--fail-on-survivor] [--baseline report.json] [--fail-on-new-survivor]',
     )
-  if (!positionals.length || [v.json,v.html,v.sarif].filter(Boolean).length>1 || (v.list && (v.html||v.sarif)))
+  if (
+    !positionals.length ||
+    [v.json, v.html, v.sarif].filter(Boolean).length > 1 ||
+    (v.list && (v.html || v.sarif))
+  )
     throw Error('Provide paths and one output format. See --help.')
   if (v['fail-on-new-survivor'] && !v.baseline)
     throw Error('--fail-on-new-survivor requires --baseline report.json')
@@ -53,7 +65,10 @@ async function main() {
   const repeats = integer('repeat', v.repeat, 1, 5)
   const limit = integer('limit', v.limit, 1, 500),
     timeout = integer('timeout', v.timeout, 1, 3600),
-    workers = v.workers==='auto'?parallelism():integer('workers', v.workers, 1, 8),
+    workers =
+      v.workers === 'auto'
+        ? parallelism()
+        : integer('workers', v.workers, 1, 8),
     min = integer('min-score', v['min-score'], 0, 100)
   if (!['jest', 'vitest', 'unittest'].includes(v.runner))
     throw Error('Expected jest, vitest or unittest')
@@ -111,35 +126,88 @@ async function main() {
       () => inCopy(source, temp, null, execute),
       repeats,
     )
-    const db=v.cache||v.history?storage():undefined
-    const prefix=v.cache&&repeats===1?fingerprint(source,[runner,timeout,base.tests]):undefined
-    const map=v['coverage-map']?JSON.parse(readFileSync(v['coverage-map'],'utf8').replace(/^\uFEFF/,'')):null
+    const db = v.cache || v.history ? storage() : undefined
+    const prefix =
+      v.cache && repeats === 1
+        ? fingerprint(source, [runner, timeout, base.tests])
+        : undefined
+    const map = v['coverage-map']
+      ? JSON.parse(
+          readFileSync(v['coverage-map'], 'utf8').replace(/^\uFEFF/, ''),
+        )
+      : null
     const runs = await pool(
       identifyPlan(source, selected),
       workers,
       controller.signal,
       async (m) => {
         const start = Date.now()
-        const key=prefix+'-'+m.id
-        const hit=prefix?db?.read(key,base.tests):undefined
-        let verdict:Awaited<ReturnType<typeof evaluate>>|undefined=hit
-        let targeted=false
-        if(!verdict&&!py&&map&&repeats===1){
-          const files=suites(map,m.file,m.line,base.tests)
-          const ids=base.tests.filter(t=>files.some(f=>t.startsWith('/'+f+'::')))
-          if(ids.length && ids.length<base.tests.length){
-            const attempt=(mutation:typeof m|null)=>inCopy(source,temp,mutation,cwd=>run(cwd,runner,timeout,controller.signal,files))
-            if((await evaluate(()=>attempt(null),1,ids)).status==='survived'){
-              const subset=await evaluate(()=>attempt(m),1,ids)
-              if(subset.status==='killed'){verdict=subset;targeted=true}
+        const key = prefix + '-' + m.id
+        const hit = prefix ? db?.read(key, base.tests) : undefined
+        let verdict: Awaited<ReturnType<typeof evaluate>> | undefined = hit
+        let targeted = false
+        if (!verdict && !py && map && repeats === 1) {
+          const files = suites(map, m.file, m.line, base.tests)
+          const ids = base.tests.filter((t) =>
+            files.some((f) => t.startsWith('/' + f + '::')),
+          )
+          if (ids.length && ids.length < base.tests.length) {
+            const attempt = (mutation: typeof m | null) =>
+              inCopy(source, temp, mutation, (cwd) =>
+                run(cwd, runner, timeout, controller.signal, files),
+              )
+            if (
+              (await evaluate(() => attempt(null), 1, ids)).status ===
+              'survived'
+            ) {
+              const subset = await evaluate(() => attempt(m), 1, ids)
+              if (subset.status === 'killed') {
+                verdict = subset
+                targeted = true
+              }
             }
           }
         }
-        verdict??=await evaluate(()=>inCopy(source,temp,m,execute),repeats,base.tests)
-        if(prefix&&!hit&&!targeted&&['killed','survived'].includes(verdict.status))db!.save(key,{failedTests:verdict.failedTests})
-        const example=verdict.status==='survived'&&!py?witness(readFileSync(join(source,m.file),'utf8'),m):undefined
-        const hint=m.hint+(example?.args?' Try ('+example.args.join(', ')+'). Expected '+example.original+', mutant returned '+example.mutated+'. Verify against the specification.':example?' No difference in '+example.tried+' samples. Equivalence unproven.':'')
-        return {...m,hint,example,...verdict,cached:!!hit,targeted,ms:Date.now()-start}
+        verdict ??= await evaluate(
+          () => inCopy(source, temp, m, execute),
+          repeats,
+          base.tests,
+        )
+        if (
+          prefix &&
+          !hit &&
+          !targeted &&
+          ['killed', 'survived'].includes(verdict.status)
+        )
+          db!.save(key, { failedTests: verdict.failedTests })
+        const example =
+          verdict.status === 'survived' && !py
+            ? witness(readFileSync(join(source, m.file), 'utf8'), m)
+            : undefined
+        const hint =
+          m.hint +
+          (example?.args
+            ? ' Try (' +
+              example.args.join(', ') +
+              '). Expected ' +
+              example.original +
+              ', mutant returned ' +
+              example.mutated +
+              '. Verify against the specification.'
+            : example
+              ? ' No difference in ' +
+                example.tried +
+                ' samples. Equivalence unproven.'
+              : '')
+        return {
+          ...m,
+          hint,
+          example,
+          ...verdict,
+          cached: !!hit,
+          targeted,
+          ms: Date.now() - start,
+        }
       },
     )
     const { comparison, results } = compare(runs, history)
@@ -168,15 +236,16 @@ async function main() {
       tests: base.tests.length,
       available,
       executed: results.length,
-      freshRuns: results.filter(r=>!r.cached).length,
-      cached: results.filter(r=>r.cached).length,
-      targeted: results.filter(r=>r.targeted).length,
+      freshRuns: results.filter((r) => !r.cached).length,
+      cached: results.filter((r) => r.cached).length,
+      targeted: results.filter((r) => r.targeted).length,
       killed,
       survived,
       inconclusive,
       score,
     }
-    if(summary.cached&&!v.json&&!v.sarif)console.error('Reused '+summary.cached+' cached verdicts')
+    if (summary.cached && !v.json && !v.sarif)
+      console.error('Reused ' + summary.cached + ' cached verdicts')
     const label = score === null ? 'N/A' : score + '%'
     const rows = results.map((m) => ({
       tag: m.status,
@@ -202,12 +271,42 @@ async function main() {
           : 'Failed: ' + m.failedTests.map(plain).join(', ')),
       tone: m.status === 'killed' ? ('good' as const) : ('warn' as const),
     }))
-    if(v.history)db!.save('run-'+Date.now()+'-'+process.pid,{...summary,results})
-    if(v.sarif)console.log(JSON.stringify({version:'2.1.0',runs:[{tool:{driver:{name:'test-lie-detector'}},results:results.filter(r=>r.status!=='killed').map(r=>({
-      ruleId:r.status,level:r.status==='survived'?'warning':'error',message:{text:r.reason??r.hint},
-      locations:[{physicalLocation:{artifactLocation:{uri:r.file.replaceAll('\\','/').split('/').map(encodeURIComponent).join('/')},region:{startLine:r.line,startColumn:r.column}}}]
-    }))}]}))
-    else if (v.json) console.log(JSON.stringify({ ...summary, results }, null, 2))
+    if (v.history)
+      db!.save('run-' + Date.now() + '-' + process.pid, { ...summary, results })
+    if (v.sarif)
+      console.log(
+        JSON.stringify({
+          version: '2.1.0',
+          runs: [
+            {
+              tool: { driver: { name: 'test-lie-detector' } },
+              results: results
+                .filter((r) => r.status !== 'killed')
+                .map((r) => ({
+                  ruleId: r.status,
+                  level: r.status === 'survived' ? 'warning' : 'error',
+                  message: { text: r.reason ?? r.hint },
+                  locations: [
+                    {
+                      physicalLocation: {
+                        artifactLocation: {
+                          uri: r.file
+                            .replaceAll('\\', '/')
+                            .split('/')
+                            .map(encodeURIComponent)
+                            .join('/'),
+                        },
+                        region: { startLine: r.line, startColumn: r.column },
+                      },
+                    },
+                  ],
+                })),
+            },
+          ],
+        }),
+      )
+    else if (v.json)
+      console.log(JSON.stringify({ ...summary, results }, null, 2))
     else if (v.html)
       console.log(
         page(
